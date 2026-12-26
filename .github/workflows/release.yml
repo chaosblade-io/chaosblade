@@ -4,6 +4,8 @@ on:
   push:
     tags:
       - 'v*'
+  pull_request:
+    branches: [release/1.7.7]
   workflow_dispatch:
     inputs:
       version:
@@ -23,8 +25,7 @@ env:
   IMAGE_NAME: 'chaosblade-io/chaosblade'
 
 permissions:
-  contents: write
-  packages: write
+  contents: read
 
 jobs:
   # 多平台构建任务 - 在对应原生平台编译
@@ -64,9 +65,10 @@ jobs:
       uses: actions/checkout@v4
       with:
         fetch-depth: 0
+        persist-credentials: false
 
     - name: Set up Go
-      uses: actions/setup-go@v4
+      uses: actions/setup-go@v6
       with:
         go-version: ${{ env.GO_VERSION }}
 
@@ -97,17 +99,22 @@ jobs:
 
     - name: Get version information
       id: version
+      env:
+        REQUESTED_VERSION: ${{ inputs.version }}
       run: |
-        if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-          VERSION="${{ github.event.inputs.version }}"
-          TAG="v$VERSION"
-        else
-          TAG="${{ github.ref_name }}"
-          VERSION="${TAG#v}"
+        case "$GITHUB_EVENT_NAME" in
+          workflow_dispatch) VERSION="$REQUESTED_VERSION" ;;
+          pull_request) VERSION="${GITHUB_BASE_REF#release/}" ;;
+          push) VERSION="${GITHUB_REF_NAME#v}" ;;
+          *) exit 1 ;;
+        esac
+        if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9][a-zA-Z0-9.-]*)?$ ]]; then
+          echo "无效的发布版本" >&2
+          exit 1
         fi
-        echo "version=$VERSION" >> $GITHUB_OUTPUT
-        echo "tag=$TAG" >> $GITHUB_OUTPUT
-        echo "Version: $VERSION, Tag: $TAG"
+        echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+        echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+        echo "Version: $VERSION, Tag: v$VERSION"
 
     - name: Set environment variables
       run: |
@@ -146,7 +153,10 @@ jobs:
     - name: Verify build output
       run: |
         echo "Verifying build output for ${{ matrix.target }}..."
-        BUILD_DIR="target/chaosblade-${{ steps.version.outputs.version }}-${{ matrix.target }}"
+        PACKAGE_ROOT="chaosblade-${BLADE_VERSION}-${BUILD_TARGET}"
+        EXTRACT_DIR="$(mktemp -d)"
+        tar -xzf "target/$PACKAGE_ROOT.tar.gz" -C "$EXTRACT_DIR"
+        BUILD_DIR="$EXTRACT_DIR/$PACKAGE_ROOT"
         if [[ ! -d "$BUILD_DIR" ]]; then
           echo "❌ Build directory not found: $BUILD_DIR"
           exit 1
@@ -156,7 +166,7 @@ jobs:
         ls -la "$BUILD_DIR/"
 
         # 检查关键文件
-        if [[ -f "$BUILD_DIR/blade" ]]; then
+        if [[ -s "$BUILD_DIR/blade" && -x "$BUILD_DIR/blade" ]]; then
           echo "✅ blade binary exists"
           file "$BUILD_DIR/blade"
         else
@@ -186,12 +196,22 @@ jobs:
           echo "❌ expected exactly 1 non-empty chaosblade-java-agent-*.jar under lib/sandbox/module/, found ${#jars[@]}"
           MISSING=1
         fi
-        if [[ -d "$BUILD_DIR/lib/sandbox/bin" ]]; then
-          echo "✅ sandbox directory exists"
+        if [[ -s "$BUILD_DIR/lib/sandbox/bin/sandbox.sh" ]]; then
+          echo "✅ sandbox script exists"
         else
-          echo "❌ missing: $BUILD_DIR/lib/sandbox/bin"
+          echo "❌ missing or empty: $BUILD_DIR/lib/sandbox/bin/sandbox.sh"
           MISSING=1
         fi
+        binaries=(bin/chaos_os)
+        if [[ "$BUILD_TARGET" == linux_* ]]; then
+          binaries+=(bin/nsexec bin/tc)
+        fi
+        for binary in "${binaries[@]}"; do
+          if [[ ! -s "$BUILD_DIR/$binary" || ! -x "$BUILD_DIR/$binary" ]]; then
+            echo "缺少可执行文件或文件为空：$BUILD_DIR/$binary" >&2
+            MISSING=1
+          fi
+        done
         if [[ "$MISSING" -ne 0 ]]; then
           echo "❌ Release manifest gate failed: component artifacts missing"
           exit 1
@@ -238,25 +258,16 @@ jobs:
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+
+    - name: Set up QEMU for ARM64 images
+      uses: docker/setup-qemu-action@v3
+      with:
+        platforms: arm64
 
     - name: Set up Docker Buildx
       uses: docker/setup-buildx-action@v3
-
-    - name: Log in to Container Registry
-      uses: docker/login-action@v3
-      with:
-        registry: ${{ env.REGISTRY }}
-        username: ${{ secrets.GHCR_USER }}
-        password: ${{ secrets.GHCR_PASSWORD }}
-        
-    - name: Debug permissions
-      run: |
-        echo "GitHub Actor: ${{ github.actor }}"
-        echo "Repository: ${{ github.repository }}"
-        echo "Registry: ${{ env.REGISTRY }}"
-        echo "Image Name: ${{ env.IMAGE_NAME }}"
-        echo "Version: ${{ needs.build-multi-platform.outputs.version }}"
-        echo "Full image name: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-tool:${{ needs.build-multi-platform.outputs.version }}"
 
     - name: Download Linux AMD64 artifacts
       uses: actions/download-artifact@v4
@@ -290,48 +301,83 @@ jobs:
         
         # 显示版本信息和标签策略
         echo "Version: ${{ needs.build-multi-platform.outputs.version }}"
-        if [[ "${{ needs.build-multi-platform.outputs.version }}" == *"dev"* ]]; then
-          echo "🔧 Development version detected - will NOT tag as 'latest'"
-        else
-          echo "🚀 Release version detected - will tag as 'latest'"
-        fi
+        echo "Maintenance release: publishing versioned image tags only (no latest)"
 
-    - name: Build and push Linux AMD64 image
+    - name: Build Linux AMD64 image
       uses: docker/build-push-action@v5
       with:
         context: .
         file: build/image/blade/Dockerfile
-        push: true
+        load: true
         tags: |
           ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-tool:${{ needs.build-multi-platform.outputs.version }}
-          ${{ !contains(needs.build-multi-platform.outputs.version, 'dev') && format('{0}/{1}-tool:latest', env.REGISTRY, env.IMAGE_NAME) || '' }}
         build-args: |
           BLADE_VERSION=${{ needs.build-multi-platform.outputs.version }}
           GOOS=linux
           GOARCH=amd64
         platforms: linux/amd64
 
-    - name: Build and push Linux ARM64 image
+    - name: Build Linux ARM64 image
       uses: docker/build-push-action@v5
       with:
         context: .
         file: build/image/blade_arm/Dockerfile
-        push: true
+        load: true
         tags: |
           ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-tool-arm64:${{ needs.build-multi-platform.outputs.version }}
-          ${{ !contains(needs.build-multi-platform.outputs.version, 'dev') && format('{0}/{1}-tool-arm64:latest', env.REGISTRY, env.IMAGE_NAME) || '' }}
         build-args: |
           BLADE_VERSION=${{ needs.build-multi-platform.outputs.version }}
           GOOS=linux
           GOARCH=arm64
         platforms: linux/arm64
 
+    - name: Verify both tool images
+      env:
+        VERSION: ${{ needs.build-multi-platform.outputs.version }}
+      run: |
+        verify_image() {
+          local platform="$1" image="$2"
+          docker run --rm --network none --platform "$platform" --entrypoint sh "$image" -ec '
+            cd /opt/chaosblade
+            for spec in os cloud middleware jvm cri k8s check; do
+              test -s "yaml/chaosblade-$spec-spec-$1.yaml"
+            done
+            set -- lib/sandbox/module/chaosblade-java-agent-*.jar
+            test "$#" -eq 1 && test -s "$1" || exit 1
+            test -s lib/sandbox/bin/sandbox.sh
+            for binary in blade bin/chaos_os bin/nsexec bin/tc; do
+              test -s "$binary" && test -x "$binary" || exit 1
+            done
+            ./blade version
+          ' verify "$VERSION"
+        }
+        verify_image linux/amd64 "$REGISTRY/$IMAGE_NAME-tool:$VERSION"
+        verify_image linux/arm64 "$REGISTRY/$IMAGE_NAME-tool-arm64:$VERSION"
+
+    - name: Log in to Container Registry
+      if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+      uses: docker/login-action@v3
+      with:
+        registry: ${{ env.REGISTRY }}
+        username: ${{ secrets.GHCR_USER }}
+        password: ${{ secrets.GHCR_PASSWORD }}
+
+    - name: Push verified versioned tool images
+      if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+      env:
+        VERSION: ${{ needs.build-multi-platform.outputs.version }}
+      run: |
+        docker push "$REGISTRY/$IMAGE_NAME-tool:$VERSION"
+        docker push "$REGISTRY/$IMAGE_NAME-tool-arm64:$VERSION"
+
   # 创建 GitHub Release
   create-release:
     name: Create GitHub Release
     runs-on: ubuntu-latest
     needs: [build-multi-platform, build-images]
-    if: github.event_name == 'push' || github.event.inputs.version
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    permissions:
+      contents: write
     
     steps:
     - name: Checkout code
@@ -357,6 +403,7 @@ jobs:
             echo "✅ Copied $platform package"
           else
             echo "❌ Missing $platform package"
+            exit 1
           fi
         done
         
@@ -468,9 +515,11 @@ jobs:
         ```
 
     - name: Create GitHub Release
-      uses: softprops/action-gh-release@v1
+      uses: softprops/action-gh-release@v2
       with:
         name: v${{ needs.build-multi-platform.outputs.version }}
+        make_latest: 'false'
+        fail_on_unmatched_files: true
         draft: ${{ github.event.inputs.draft == 'true' }}
         body_path: release-assets/RELEASE_NOTES.md
         prerelease: false
