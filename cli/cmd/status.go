@@ -29,6 +29,7 @@ import (
 
 const (
 	Created   = "Created"
+	Pending   = "Pending"
 	Success   = "Success"
 	Running   = "Running"
 	Error     = "Error"
@@ -64,7 +65,7 @@ func (sc *StatusCommand) Init() {
 	sc.command.Flags().StringVar(&sc.action, "action", "", "sub command, for example:fullload")
 	sc.command.Flags().StringVar(&sc.flag, "flag-filter", "", "flag can do fuzzy search")
 	sc.command.Flags().StringVar(&sc.limit, "limit", "", "limit the count of experiments, support OFFSET clause, for example, limit 4,3 returns only 3 items starting from the 5 position item")
-	sc.command.Flags().StringVar(&sc.status, "status", "", "experiment status. create type supports Created|Success|Error|Destroyed status. prepare type supports Created|Running|Error|Revoked status")
+	sc.command.Flags().StringVar(&sc.status, "status", "", "experiment status. create type supports Created|Pending|Success|Error|Destroyed status. prepare type supports Created|Running|Error|Revoked status")
 	sc.command.Flags().StringVar(&sc.uid, "uid", "", "prepare or experiment uid")
 	sc.command.Flags().BoolVar(&sc.asc, "asc", false, "order by CreateTime, default value is false that means order by CreateTime desc")
 }

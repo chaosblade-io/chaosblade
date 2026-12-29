@@ -20,6 +20,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"os/exec"
 	"path"
 	"strconv"
@@ -198,7 +199,9 @@ func (cc *CreateCommand) actionRunEFunc(target, scope string, actionCommand *act
 				return response
 			}
 
-			if expModel.ActionProcessHang && scope != "pod" && scope != "container" && scope != "node" && expModel.ActionFlags["channel"] != "ssh" {
+			if response.Code == http.StatusAccepted {
+				checkError(GetDS().UpdateExperimentModelByUid(model.Uid, Pending, ""))
+			} else if expModel.ActionProcessHang && scope != "pod" && scope != "container" && scope != "node" && expModel.ActionFlags["channel"] != "ssh" {
 				// todo -> need to find a better way to query the status
 				time.Sleep(time.Millisecond * 100)
 				log.Debugf(ctx, "result: %v", response.Result)
