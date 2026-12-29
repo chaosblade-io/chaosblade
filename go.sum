@@ -23,14 +23,10 @@ github.com/cespare/xxhash/v2 v2.3.0 h1:UL815xU9SqsFlibzuggzjXhog7bL6oX9BbNZnL2UF
 github.com/cespare/xxhash/v2 v2.3.0/go.mod h1:VGX0DQ3Q6kWi7AoAeZDth3/j3BFtOZR5XLFGgcrjCOs=
 github.com/chaosblade-io/chaosblade-exec-cloud v1.8.0 h1:mok61h2sX7/1rtIOZftxnxpVZOLBzq/P3dX920ankCQ=
 github.com/chaosblade-io/chaosblade-exec-cloud v1.8.0/go.mod h1:78wXoQqsyAHXJ36dAcRa9i4nf82k6JiA7+K8BNEgR/U=
-github.com/chaosblade-io/chaosblade-exec-cri v1.8.1 h1:bdUXm/5xnAQ+t7auGMshkwVEERZ/AT0gEg4ipIPLLn4=
-github.com/chaosblade-io/chaosblade-exec-cri v1.8.1/go.mod h1:VWTgWI+TPjvyAFmHUcDJeT1TUa3pbnrg6yI1yk2ju3c=
 github.com/chaosblade-io/chaosblade-exec-cri v1.8.2 h1:YlkyHA/RcKviPvkaTzj12l0pf988ETqJq61GZOtHy3s=
 github.com/chaosblade-io/chaosblade-exec-cri v1.8.2/go.mod h1:VWTgWI+TPjvyAFmHUcDJeT1TUa3pbnrg6yI1yk2ju3c=
 github.com/chaosblade-io/chaosblade-exec-middleware v1.8.0 h1:vTS78QSqdytCNyTEtckIvRuGtshhpLA6WBU4j7DYEes=
 github.com/chaosblade-io/chaosblade-exec-middleware v1.8.0/go.mod h1:LWi/BtOPLF8NUNULGqqs41DkjyezoQgF1iIoKgnacTU=
-github.com/chaosblade-io/chaosblade-exec-os v1.8.2 h1:De3Es6VQGdezA7thDOsxjpUFLYZI+R4UoMwjIPpmHxc=
-github.com/chaosblade-io/chaosblade-exec-os v1.8.2/go.mod h1:Mur4W6hB7imaEXp7QfMbq9lXPiM2Jhm4G6osrXWSLAw=
 github.com/chaosblade-io/chaosblade-exec-os v1.8.4 h1:j6g8m/sYRsEPAiCKJX4oI40hWdsuaEnUr4p+ueBrdzU=
 github.com/chaosblade-io/chaosblade-exec-os v1.8.4/go.mod h1:Mur4W6hB7imaEXp7QfMbq9lXPiM2Jhm4G6osrXWSLAw=
 github.com/chaosblade-io/chaosblade-spec-go v1.8.0 h1:UtwBZCXUJMAtqlmUrfTwmzolxfdnY02Itz1o84Ua0b4=
@@ -187,8 +183,8 @@ github.com/json-iterator/go v1.1.12 h1:PV8peI4a0ysnczrg+LtxykD8LfKY9ML6u2jnxaEnr
 github.com/json-iterator/go v1.1.12/go.mod h1:e30LSqwooZae/UwlEbR2852Gd8hjQvJoHmT4TnhNGBo=
 github.com/kisielk/errcheck v1.5.0/go.mod h1:pFxgyoBC7bSaBwPgfKdkLd5X25qrDl4LWUI2bnpBCr8=
 github.com/kisielk/gotool v1.0.0/go.mod h1:XhKaO+MFFWcvkIS/tQcRk01m1F5IRFswLeQ+oQHNcck=
-github.com/klauspost/compress v1.18.0 h1:c/Cqfb0r+Yi+JtIEq73FWXVkRonBlf0CRNYc8Zttxdo=
-github.com/klauspost/compress v1.18.0/go.mod h1:2Pp+KzxcywXVXMr50+X0Q/Lsb43OQHYWRCY2AiWywWQ=
+github.com/klauspost/compress v1.20.2 h1:v5tiZvm1KGLyg5d5oXdXe3lsSPrbEUiKoXGia//I7Qo=
+github.com/klauspost/compress v1.20.2/go.mod h1:LUdAzn7YLVvxLpc7y3V1m40wESHTgc1422pwwBSKYuI=
 github.com/kr/pretty v0.2.1/go.mod h1:ipq/a2n7PKx3OHsz4KJII5eveXtPO4qwEXGdVfWzfnI=
 github.com/kr/pretty v0.3.1 h1:flRD4NNwYAUpkphVc1HcthR4KEIFJ65n8Mw5qdRn3LE=
 github.com/kr/pretty v0.3.1/go.mod h1:hoEshYVHaxMs3cyo3Yncou5ZscifuDolrwPKZanG3xk=
