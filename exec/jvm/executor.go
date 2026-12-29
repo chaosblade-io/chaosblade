@@ -153,8 +153,9 @@ func (e *Executor) Exec(uid string, ctx context.Context, model *spec.ExpModel) *
 		result, err, code = util.Curl(ctx, url)
 	} else {
 		var body []byte
-		url, body, resp := e.createUrl(ctx, port, model)
-		if err != nil {
+		var resp *spec.Response
+		url, body, resp = e.createUrl(ctx, port, model)
+		if resp != nil {
 			return resp
 		}
 		result, err, code = util.PostCurl(url, body, "")
@@ -187,8 +188,9 @@ func (e *Executor) createUrl(ctx context.Context, port string, model *spec.ExpMo
 		if v == "" || v == "false" {
 			continue
 		}
-		// filter timeout because of the java agent implementation by all matchers
-		if k == "timeout" {
+		// CLI 专用参数不参与 Java Agent 的业务匹配。
+		switch k {
+		case "timeout", "log-level", "endpoint":
 			continue
 		}
 		bodyMap[k] = v

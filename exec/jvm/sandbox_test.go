@@ -18,10 +18,53 @@ package jvm
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
+	"reflect"
 	"testing"
+
+	"github.com/chaosblade-io/chaosblade-spec-go/spec"
 )
+
+func TestCreateURLExcludesCLIMetadata(t *testing.T) {
+	ctx := context.WithValue(context.Background(), spec.Uid, "jvm-test")
+	model := &spec.ExpModel{
+		Target:     "jvm",
+		ActionName: "throwCustomException",
+		ActionFlags: map[string]string{
+			"classname":         "probe.Target",
+			"methodname":        "call",
+			"exception":         "java.lang.RuntimeException",
+			"exception-message": "integration-test",
+			"debug":             "true",
+			"log-level":         "info",
+			"endpoint":          "callback",
+			"timeout":           "30",
+		},
+	}
+	_, body, response := NewExecutor().createUrl(ctx, "13658", model)
+	if response != nil {
+		t.Fatal(response)
+	}
+	var got map[string]string
+	if err := json.Unmarshal(body, &got); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{
+		"target":            "jvm",
+		"action":            "throwCustomException",
+		"suid":              "jvm-test",
+		"classname":         "probe.Target",
+		"methodname":        "call",
+		"exception":         "java.lang.RuntimeException",
+		"exception-message": "integration-test",
+		"debug":             "true",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("create payload = %v, want %v", got, want)
+	}
+}
 
 func Test_getJavaBinAndJavaHome(t *testing.T) {
 	err := os.Unsetenv("JAVA_HOME")
